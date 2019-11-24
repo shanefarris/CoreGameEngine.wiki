@@ -14,31 +14,31 @@ This is an overview of the steps required for building Core from scratch.  For 9
 * CoreTools: https://xp-dev.com/svn/Shane-Tools/
 * Ogre:
 * Ode (Optional): This is added as an external in the dependencies repository.
-** DebugSingleLib
-** ReleaseSingleLib
+* * DebugSingleLib
+* * ReleaseSingleLib
 
 #### Dependencies: ####
 * '''Ogre''': This will need to be built first.
 * Second, build the following library and ensure the output is in the Libs directory:
-** '''Hydrax'''
-*** The solution is in the engine repository.
-*** The solution is in the dependencies repository.
-*** Should only need OgreMain.
-** '''ScriptEngine''' (Lua)
-*** The solution is in the dependencies repository.
-** '''Ode''' (ode_single, and optional if you are not using the Ode plugin)
-** '''Caelum'''
-*** The solution is in the engine repository.
-*** Should only need OgreMain.
-** '''MyGUI'''
-*** freetype2411.lib, freetype2411_D.lib
-*** MyGUIEngine
-*** MyGUI.OgrePlatform
-*** The solution is in the dependencies repository.
-** '''GUIlib-1.2.1''' (Optional)
-*** The solution is in the dependencies repository.
-** '''RakNet''' (Option based on config settings in FpsFramework)
-*** The solution is in the dependencies repository.
+* * '''Hydrax'''
+* * * The solution is in the engine repository.
+* * * The solution is in the dependencies repository.
+* * * Should only need OgreMain.
+* * '''ScriptEngine''' (Lua)
+* * * The solution is in the dependencies repository.
+* * '''Ode''' (ode_single, and optional if you are not using the Ode plugin)
+* * '''Caelum'''
+* * * The solution is in the engine repository.
+* * * Should only need OgreMain.
+* * '''MyGUI'''
+* * * freetype2411.lib, freetype2411_D.lib
+* * * MyGUIEngine
+* * * MyGUI.OgrePlatform
+* * * The solution is in the dependencies repository.
+* * '''GUIlib-1.2.1''' (Optional)
+* * * The solution is in the dependencies repository.
+* * '''RakNet''' (Option based on config settings in FpsFramework)
+* * * The solution is in the dependencies repository.
 
 ### Building Ogre: ###
 Few notes on building Ogre from scratch:
@@ -46,7 +46,7 @@ Few notes on building Ogre from scratch:
 * Ensure threading and boost are set and found.
 * Replace the Vector3 class [^Custom Ogre Vector3 class|here]
 * zziplib is required for zips.  zlib is a dependency of zziplib, so you need both.  zlib will allow you to use gz files.
-** In zziplib, you need to change line 46 of plugin.c
+* * In zziplib, you need to change line 46 of plugin.c
 
 #### Windows: ####
 
