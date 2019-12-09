@@ -1,0 +1,54 @@
+
+===Sound Engine:===
+
+====Purpose:====
+The document explains the design and implementation of the sound engine for Core.
+
+====Implementation:====
+The only interface to the sound engine is the sound manager (SM).  The SM will allow the consumer to create sounds (only supports ogg for now), and manage the sounds that are loaded.  The SM also gives the option to stream, loop, pause, stop, start, etc all sounds.
+
+[image||{UP}/DesignImages/csoundmanager1.JPG]
+[image||{UP}/DesignImages/csoundmanager2.JPG]
+
+=====Example Code:=====
+@@
+// Load all sound files in the resource group with group name of "Sound"
+Sound::CSoundManager::Instance()->LoadAllSounds("Sound");
+@@
+
+@@
+// List all sounds loaded in the sound manager
+Vector<String> list;
+Sound::CSoundManager::Instance()->GetSoundList(list);
+@@
+
+@@
+// Load and play a sound
+CSound* sound = SoundManager->CreateSound("siren", "siren.ogg", true);
+if(sound)
+	sound->Play();
+else
+	std::cout << "Error: sound is null" << std::endl;
+@@
+
+====Sound Events:====
+There are 4 events that can be assigned to a sound:
+# SoundEvent_OnPlay: Every time it is played
+# SoundEvent_OnPlayOnce:Only the first time it is played
+# SoundEvent_OnPause: Put on pause
+# SoundEvent_OnStop: When it is done
+
+Example sound event setup:
+
+@@
+void sound_event(Sound::CSound* sound)
+{
+	std::cout << "fart" << std::endl;
+}
+
+sound->SoundEvent_OnPlay = sound_event;
+sound->Play();
+@@
+
+====Custom Sound Format:====
+Sounds need to have a lot of attributes set that are difficult to do in a editor like Audacity.  Settings like volume, max distance, etc can be set in the XML and DB format and loaded using the scene loader library.
