@@ -1,0 +1,1654 @@
+
+===Serializing/Deserializing===
+
+====Purpose:====
+This document explains the current functionality of serializing (saving) and deserializing (loading) data in a Core engine game.
+
+=====Scene Loader vs. Serializing:=====
+The scene loader is used to load a level or a scene with static data, serialized data is used to save/load dynamic data.  Example scene data will have information on terrain, props, and spawn points.  Serialized data will have player positions, items, and the physics attached to them all.  The scene loader has physics too, but it is for objects that will not move.
+
+====Design:====
+The CSerialzier class is the main interface to this functionality.  This is an internal class so the CGameManage interacts with its own instance of the serializer to allow allow public access to this functionality.
+
+(((Note: Because part of the saving and loading process is split between XML and DB at the moment, the serializer is using both strategies to read and write game data.)))
+
+[image||{UP}/DesignImages/Serializer.JPG]
+
+* ISceneWriterStrategy
+** SaveSceneFile: Saves everything that is in the current level
+* ISceneReaderStrategy
+** LoadSceneFile: Loads everything into the current level
+
+This flow shows how data is read and loaded into the scene.  If the data is from the database, then it will load both dynamic and static data.  The dynamic data is the data that changes, the static data is stored in Xml and is what is always in the level.  If the database is being loaded then the static data is also stored in the database and read as a memory file in the IO library.
+
+[image||{UP}/DesignImages/SceneLoadingFlow.jpg]
+
+====Dynamic/Static Data:====
+# Dynamic data is data that could change during the execution of the program/game.
+** Example: Player data can change, there attributes upgrade, people die, etc.
+# Static data is data that will not change within each level.
+** Example: Terrain, skyboxes, and physics profiles.
+
+(((For now all dynamic data is currently saved in the file database (SDB).  For now all static data is currently saved in XML (SCX).  Binary support hasn't been implemented yet.)))
+
+====Source File Names:====
+# Saving DB: (CSceneWriterStrategy_DB)
+# Loading DB: (CSceneReaderStrategy_DB)
+# Saving XML: (CSceneWriterStrategy_Xml)
+# LoadingXML: (CSceneReaderStrategy_Xml) (needs to be reimplemented)
+
+====Data That Is/Needs to be Save:====
+
+=====Player:=====
+
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+  <tr>
+    <td><b>PlayerID</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>PlayerJobID</b></td>
+    <td>NO</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>CurrItemID</b></td>
+    <td>NO</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>PlayerType</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>Name</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>Team</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>IsHumanPlayer</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>Position</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>CrawlSpeed</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>SprintSpeed</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>ViewRange</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>DieingTime</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>MovableText</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>PhysicsName</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>PlayerState</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>Direction</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>Health</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>RunSpeed</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>ReloadSpeed (Not used)</b></td>
+    <td>NO</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>RifleMarksman (Not used)</b></td>
+    <td>NO</td>
+    <td>NO</td>
+  </tr>
+    <td><b>PhysicalStrength (Not used)</b></td>
+    <td>NO</td>
+    <td>NO</td>
+  </tr>
+  </tr>
+    <td><b>Paths</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+</table>
+
+=====PlayerItems:=====
+
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+  <tr>
+    <td><b>ItemName</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>PlayerID</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+</table>
+
+=====Paths:=====
+
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+  <tr>
+    <td><b>Id</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>Name</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>Vectors</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+</table>
+
+=====Placed Items:=====
+
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+  </tr>
+    <td><b>ItemName</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  <tr>
+  </tr>
+    <td><b>Position</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>Orientation</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+</table>
+
+=====Physics Profiles:=====
+
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+  <tr>
+    <td><b>Name</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Shape</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Restitution</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Friction</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Mass</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Density</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Size</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Direction</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Radius</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+</table>
+
+=====Weapon Inventory Profiles:=====
+
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+  <tr>
+    <td><b>Name</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b> Description Name</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Semi</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Burst</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Auto</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Magazine</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Rate of Fire</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Mesh Name</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Overlay</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Accuracy</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Power</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Scale</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Range</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+</table>
+
+=====Magazine Inventory Profiles:=====
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+  <tr>
+    <td><b>Name</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Description Name</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Projectiles</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Capacity</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Mesh</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+</table>
+
+=====Projectiles Inventory Profiles:=====
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+  <tr>
+    <td><b>Name</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Description Name</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Damage</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Penetrating</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Speed</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Mesh Name</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Pitch</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>Roll</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>BBBullet</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>BBFlash</b></td>
+    <td>YES</td>
+    <td>NO</td>
+  </tr>
+</table>
+
+=====Game Objects:=====
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+  <tr>
+    <td><b>ID</b></td>
+    <td>NO</td>
+    <td>NO</td>
+  </tr>
+  <tr>
+    <td><b>ObjectName</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>ObjectType</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+    <td><b>Orientation</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+  <tr>
+  <tr>
+    <td><b>Position</b></td>
+    <td>NO</td>
+    <td>YES</td>
+  </tr>
+</table>
+
+=====Buildings:=====
+
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+</table>
+
+=====Bulletin Boards:=====
+
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+</table>
+
+=====Paged Geometry:=====
+
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+</table>
+
+=====Paged Terrain:=====
+
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+</table>
+
+=====Caelum:=====
+
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+</table>
+
+=====Hydrax:=====
+
+<table>
+  <tr>
+    <td></td>
+    <td><b>XML</b></td>
+    <td><b>DB</b></td>
+  </tr>
+</table>
+
+====Database Overview:====
+# Player: Stores all real-time data needed to stop and start a game with the same game state for each player
+# PlayerJobsTypes: Id and a description of that job and an in-game name
+# LevelInventory: The items not owned by any players (like laying on the ground)
+# PlayerInventory: Which player has with item
+# BuildingTypes: Type value and a description and an in-game name
+** 100-199: Military support like supply centers e..g Oil rig
+** 200-299: Military training e.g. Rifle Range
+** 300-399: Prop buildings e.g. Water tower
+# Buildings: Which buildings are owned by which team
+# GameObjects: IGameObject classes
+# PhysicsStrategies: Loaded physics strategies
+# AiPaths: List of all the paths created for a game
+** Name: Label name of the path
+** Vectors: 3D vectors in a string (1,0,1;1,0,2;2,0,4...)
+# PlayerPaths: The combination of the player id and the path id, used to assign loaded paths to the players.
+# PlayerJobs: Contains all the jobs each player knows/has
+
+====Database Standard Rules:====
+# Names should be type VARCHAR(50).
+# Descriptions should be type VARCHAR(100).
+# Primary keys are created as the first fields.
+# Foreign keys are created after all other fields.
+# Name fields are created after foreign keys.
+# Numeric fields should be type INTEGER.
+# Only in special cases should any fields be null-able.
+# Positions and Orientations (3D vectors in general) should be type TEXT.
+
+====Sql Scripts:====
+* This is to populate some test data:
+
+@@
+INSERT INTO Players VALUES(1, "Player1", "100 0 100", 5.0, 100.0, 0, 400.0, 5.0, NULL, "FindEnemy", "1 0 0", "SOLDIER1", 100.0, 0, 80., 1.05, 1.0, 50.0);
+INSERT INTO Players VALUES(2, "Player2", "-100 0 0", 5.0, 100.0, 0, 200.0, 5.0, NULL, "Evade", "0 0 -1", "SOLDIER1", 100.0, 1, 80., 1.05, 1.0, 50.0);
+INSERT INTO Players VALUES(3, "Player3", "0 0 -100", 5.0, 100.0, 0, 200.0, 5.0, NULL, "Evade", "0 0 1", "SOLDIER1", 100.0, 2, 80., 1.05, 1.0, 50.0);
+
+
+INSERT INTO AiPaths VALUES(1, "Path1", "0,0,0;0,0,30;10,0,60");
+INSERT INTO AiPaths VALUES(2, "Path2", "10,0,10;100,0,30;200,0,60");
+
+INSERT INTO PlayerPaths VALUES(1, 1);
+INSERT INTO PlayerPaths VALUES(1, 2);
+INSERT INTO PlayerPaths VALUES(2, 1);
+
+INSERT INTO PlayerInventory VALUES(1, 1, 1, "weapon1");
+INSERT INTO PlayerInventory VALUES(1, 2, 0, "weapon2");
+INSERT INTO PlayerInventory VALUES(2, 1, 1, "weapon1");
+
+INSERT INTO SpawnPoints VALUES(1, "0 0 -100", 0, 0);
+INSERT INTO SpawnPoints VALUES(2, "0 0 100", 1, 0);
+@@
+
+* This command may need to be ran if the database is created in Sql Server and you want to create a diagram:
+
+@@
+EXEC sp_dbcmptlevel 'db_name ', '90';
+go
+ALTER AUTHORIZATION ON DATABASE::db_name TO "sa"
+go
+use [db_name ]
+go
+EXECUTE AS USER = N'dbo' REVERT
+go
+@@
+
+* Quick delete for all tables:
+
+@@
+DELETE FROM AStarGrid;
+DELETE FROM AiPaths;
+DELETE FROM BuildingTypes;
+DELETE FROM Buildings;
+DELETE FROM GameObjects;
+DELETE FROM LevelInventory;
+DELETE FROM PhysicsStrategies;
+DELETE FROM PlayerInventory;
+DELETE FROM PlayerJobTypes;
+DELETE FROM PlayerPaths;
+DELETE FROM Players;
+@@
+
+* Quick drop for all tables:
+
+@@
+DROP TABLE AStarGrid;
+DROP TABLE AiPaths;
+DROP TABLE BuildingTypes;
+DROP TABLE Buildings;
+DROP TABLE GameObjects;
+DROP TABLE LevelInventory;
+DROP TABLE PhysicsStrategies;
+DROP TABLE PlayerInventory;
+DROP TABLE PlayerJobTypes;
+DROP TABLE PlayerPaths;
+DROP TABLE Players;
+@@
+
+@@
+-- Create emtpy, also in QueryStrings.h
+BEGIN TRANSACTION;
+CREATE TABLE AStarGrid (NodeId INTEGER NOT NULL, 
+			Position VARCHAR(50), 
+			Cost INTEGER, 
+			Neighbors VARCHAR(50));
+CREATE TABLE AiPaths (PathId INTEGER PRIMARY KEY AUTOINCREMENT, 
+					Name VARCHAR(50) NOT NULL, 
+					Vectors TEXT NOT NULL);
+CREATE TABLE BuildingTypes (BuildingTypeID INTEGER PRIMARY KEY AUTOINCREMENT, 
+							Name VARCHAR(50) NOT NULL, 
+							TypeValue INTEGER NOT NULL, 
+							Description VARCHAR(100) NOT NULL);
+INSERT INTO BuildingTypes VALUES(1,100,'Used to supply or maintain a military','Supply');
+INSERT INTO BuildingTypes VALUES(2,200,'Used to train military units','Train');
+INSERT INTO BuildingTypes VALUES(3,300,'Prop building','Obstacle course');
+INSERT INTO BuildingTypes VALUES(4,201,'Used to train military units in marksmanship','Rifle Range');
+INSERT INTO BuildingTypes VALUES(5,101,'Supplies a small about of resources','Oil Rig');
+CREATE TABLE Buildings (BuildingID INTEGER PRIMARY KEY AUTOINCREMENT, 
+						BuildingTypeID INTEGER NOT NULL, 
+						Team INTEGER NOT NULL,
+						FOREIGN KEY(BuildingTypeID) REFERENCES BuildingTypes(BuildingTypeID));
+INSERT INTO Buildings VALUES(1,2,1);
+INSERT INTO Buildings VALUES(2,2,2);
+INSERT INTO Buildings VALUES(3,2,1);
+INSERT INTO Buildings VALUES(4,1,1);
+CREATE TABLE GameObjects (GameObjectsID INTEGER PRIMARY KEY AUTOINCREMENT, 
+						Name VARCHAR(50) NOT NULL, 
+						Type VARCHAR(50), 
+						MeshFile VARCHAR(50), 
+						PhysicsProfile VARCHAR(50), 
+						Scale TEXT NOT NULL,
+						Shadows BOOL NOT NULL,
+						Orientation TEXT NOT NULL, 
+						Position TEXT NOT NULL);
+CREATE TABLE JobTypes (JobTypeID INTEGER PRIMARY KEY AUTOINCREMENT, 
+						Name VARCHAR(50) NOT NULL, 
+						Description TEXT NOT NULL);
+CREATE TABLE LevelInventory (LevelInventoryID INTEGER PRIMARY KEY AUTOINCREMENT, 
+							ItemName VARCHAR(50) NOT NULL, 
+							ProfileName VARCHAR(50) NOT NULL, 
+							Orientation TEXT NOT NULL, 
+							Position TEXT NOT NULL);
+CREATE TABLE PhysicsStrategies (PhysicsID INTEGER PRIMARY KEY, 
+								Name VARCHAR(50) NOT NULL, 
+								Type INTEGER NOT NULL);
+CREATE TABLE PlayerInventory (PlayerInventoryID INTEGER PRIMARY KEY AUTOINCREMENT, 
+							PlayerID INTEGER NOT NULL,
+							IsCurrentItem BOOL DEFAULT 0,
+							ProfileName TEXT NOT NULL, 
+							FOREIGN KEY(PlayerId) REFERENCES Players(PlayerId));
+CREATE TABLE PlayerJobs (JobTypeID INTEGER PRIMARY KEY, 
+						PlayerId INTEGER,
+						FOREIGN KEY(JobTypeID) REFERENCES JobTypes(JobTypeID),
+						FOREIGN KEY(PlayerId) REFERENCES Players(PlayerId));
+CREATE TABLE PlayerPaths (PathId INTEGER NOT NULL, 
+						PlayerId INTEGER NOT NULL, 
+						FOREIGN KEY(PathId) REFERENCES AiPaths(PathId), 
+						FOREIGN KEY(PlayerId) REFERENCES Players(PlayerId));
+CREATE TABLE Players (PlayerID INTEGER PRIMARY KEY AUTOINCREMENT, 
+					Name VARCHAR(50) NOT NULL,
+					Position TEXT NOT NULL, 
+					CrawlSpeed REAL NOT NULL, 
+					SprintSpeed REAL NOT NULL, 
+					IsHumanPlayer BOOL NOT NULL DEFAULT 0, 
+					ViewRange REAL NOT NULL, 
+					DieingTime REAL NOT NULL, 
+					MovableText TEXT, 
+					CharacterState VARCHAR(50) NOT NULL, 
+					Direction TEXT NOT NULL, 
+					PlayerType TEXT NOT NULL, 
+					Health REAL NOT NULL, 
+					Team INTEGER NOT NULL,
+					RunSpeed REAL NOT NULL DEFAULT 0, 
+					ReloadSpeed REAL NOT NULL DEFAULT 0, 
+					RifleMarksman REAL NOT NULL DEFAULT 0, 
+					PhysicalStrength REAL NOT NULL DEFAULT 0);
+CREATE TABLE SpawnPoints (Id INTEGER NOT NULL, Position TEXT NOT NULL, Team INTEGER, CoolDown REAL NOT NULL);
+CREATE TABLE StaticData (XmlData TEXT);
+COMMIT;
+@@
+
+@@
+-- Static data for buildings
+INSERT INTO BuildingTypes VALUES(100,1,'Used to supply or maintain a military','Supply');
+INSERT INTO BuildingTypes VALUES(200,2,'Used to train military units','Train');
+INSERT INTO BuildingTypes VALUES(300,3,'Prop building','Obstacle course');
+INSERT INTO BuildingTypes VALUES(201,4,'Used to train military units in marksmanship','Rifle Range');
+INSERT INTO BuildingTypes VALUES(101,5,'Supplies a small about of resources','Oil Rig');
+@@
+
+Here is just a bunch of zombies wondering with one solider hunting them down:
+@@
+INSERT INTO Players VALUES(16,'player_0_0','-244.222 0 235.946',15.0,60.0,'',500.0,5.0,'player_0_0','Wonder','0 0 1','ZOMBIE1',100.0,0,40.0,0.0,0.0,0.0);
+INSERT INTO Players VALUES(17,'player_1_1','-202.202 0 158.541',15.0,60.0,'',500.0,5.0,'player_1_1','Wonder','0 0 1','ZOMBIE1',100.0,0,40.0,0.0,0.0,0.0);
+INSERT INTO Players VALUES(18,'player_2_2','-287.043 0 94.4453',15.0,60.0,'',500.0,5.0,'player_2_2','Wonder','0 0 1','ZOMBIE1',100.0,0,40.0,0.0,0.0,0.0);
+INSERT INTO Players VALUES(19,'player_3_3','-285.47 0 -39.5271',15.0,60.0,'',500.0,5.0,'player_3_3','Wonder','0 0 1','ZOMBIE1',100.0,0,40.0,0.0,0.0,0.0);
+INSERT INTO Players VALUES(20,'player_4_4','-158.644 0 -189.355',15.0,60.0,'',500.0,5.0,'player_4_4','Wonder','0 0 1','ZOMBIE1',100.0,0,40.0,0.0,0.0,0.0);
+INSERT INTO Players VALUES(21,'player_5_5','192.96 0 -140.393',15.0,60.0,'',500.0,5.0,'player_5_5','Wonder','0 0 1','ZOMBIE1',100.0,0,40.0,0.0,0.0,0.0);
+INSERT INTO Players VALUES(22,'player_6_6','224.433 0 208.571',15.0,60.0,'',500.0,5.0,'player_6_6','Wonder','0 0 1','ZOMBIE1',100.0,0,40.0,0.0,0.0,0.0);
+INSERT INTO Players VALUES(23,'player_7_7','137.449 0 341.233',15.0,60.0,'',500.0,5.0,'player_7_7','Wonder','0 0 1','ZOMBIE1',100.0,0,40.0,0.0,0.0,0.0);
+INSERT INTO Players VALUES(24,'player_8_8','102.094 0 251.37',15.0,60.0,'',500.0,5.0,'player_8_8','Wonder','0 0 1','ZOMBIE1',100.0,0,40.0,0.0,0.0,0.0);
+INSERT INTO Players VALUES(25,'player_9_9','191.698 0 106.804',15.0,60.0,'',500.0,5.0,'player_9_9','Wonder','0 0 1','ZOMBIE1',100.0,0,40.0,0.0,0.0,0.0);
+INSERT INTO Players VALUES(26,'player_10_10','323.965 0 -97.859',15.0,60.0,'',500.0,5.0,'player_10_10','Wonder','0 0 1','ZOMBIE1',100.0,0,40.0,0.0,0.0,0.0);
+INSERT INTO Players VALUES(27,'player_11_11','58.3083 0 -159.872',15.0,60.0,'',500.0,5.0,'player_11_11','Wonder','0 0 1','ZOMBIE1',100.0,0,40.0,0.0,0.0,0.0);
+INSERT INTO Players VALUES(28,'player_12_12','-7.46758 0 159.535',15.0,60.0,'',500.0,5.0,'player_12_12','Wonder','0 0 1','ZOMBIE1',100.0,0,40.0,0.0,0.0,0.0);
+INSERT INTO Players VALUES(29,'player_13_13','-115.703 0 21.8047',15.0,60.0,'',500.0,5.0,'player_13_13','Wonder','0 0 1','ZOMBIE1',100.0,0,40.0,0.0,0.0,0.0);
+INSERT INTO Players VALUES(30,'player_14_14','48.5393 0 -64.6454',15.0,60.0,'',500.0,5.0,'FindEnemy','FindEnemy','0 0 1','SOLDIER1',100.0,1,40.0,0.0,0.0,0.0);
+@@
+====Example Xml Data:====
+This is a standard level with the Xml static data:
+@@
+<SceneManager ambient="0.361333 0.361333 0.361333 3" fogcolor="0.5 0.5 0.5 1" fogdensity="100" fogend="5000" fogstart="1000" 
+name="MySceneManager" skyboxactive="false" skyboxdistance="5000" skyboxmaterial="" scenemanagertype="OctreeSceneManager" 
+fogmode="FOG_LINEAR"></SceneManager>
+<Viewport color="0 0 0 1" compositor0enabled="true" compositor0name="" name="Viewport1" parent=""></Viewport>
+<Camera name="Camera1" type="god" clipdistance="0.1 59994" default="true" fov="0.785398" lookat="0 0 0" orientation="0 0 1 0" parent="" position="0 150 200"></Camera>
+
+<Archive name="level" filename="SandboxLevel.zip" />
+
+<GameObject name="crate1" physicsprofilename="light_sphere" meshfile="crate.mesh" parent="" orientation="1 0 0 0" position="-50 500 0" scale="1 1 1" shadows="false"></GameObject>
+<GameObject name="crate2" physicsprofilename="light_sphere" meshfile="crate.mesh" parent="" orientation="1 0 0 0" position="-20 500 0" scale="1 1 1" shadows="false"></GameObject>
+<GameObject name="crate3" physicsprofilename="light_cube" meshfile="crate.mesh" parent="" orientation="1 0 0 0" position="10 500 0" scale="1 1 1" shadows="false"></GameObject>
+<GameObject name="crate4" physicsprofilename="light_cube" meshfile="crate.mesh" parent="" orientation="1 0 0 0" position="40 500 0" scale="1 1 1" shadows="false"></GameObject>
+
+<PhysicsProfile name="light_sphere" shape="sphere" restitution="0" friction="0" density=".1" mass="10"></PhysicsProfile>
+<PhysicsProfile name="light_cube" shape="cube" restitution="0" friction="0" density=".1" mass="10"></PhysicsProfile>
+
+<Weapon name="weapon1" disp_name="M4 Test1" semi="true" burst="false" auto="true" mag="9x19mm_15" rof="80" mesh="m4a1_1.mesh" overlay="Soldier/Target" accuracy="80" power="25" scale="1.0 1.0 1.0" range="100" />
+<Magazine name="9x19mm_15" disp_name="9x19mm 15 round magazine" projectiles="9x19mm_JHP" capacity="150" mesh=""></Magazine>
+<Projectile name="9x19mm_JHP" disp_name="9x19mm Jacketed Hollow Point" damage="100" penetrating="false" muzzle_velocity="350" speed="350" mesh="" pitch="90" roll="0" bbbullet="Bullet" bbflash=""></Projectile>
+
+<Weapon name="weapon2" disp_name="M4 Test2" semi="true" burst="false" auto="true" mag="9x19mm_15" rof="80" mesh="m4a1_1.mesh" overlay="Soldier/Target" accuracy="80" power="25" scale="1.0 1.0 1.0" range="100" />
+<Magazine name="9x19mm_15" disp_name="9x19mm 15 round magazine" projectiles="9x19mm_JHP" capacity="150" mesh=""></Magazine>
+<Projectile name="9x19mm_JHP" disp_name="9x19mm Jacketed Hollow Point" damage="100" penetrating="false" muzzle_velocity="350" mesh="" pitch="90" roll="0" bbbullet="Bullet" bbflash="BulletSource"></Projectile>
+
+<Weapon name="weapon3" disp_name="M4 Test3" semi="true" burst="false" auto="true" mag="9x19mm_15" rof="80" mesh="m4a1_1.mesh" overlay="Soldier/Target" accuracy="80" power="25" scale="1.0 1.0 1.0" range="100" />
+<Magazine name="9x19mm_15" disp_name="9x19mm 15 round magazine" projectiles="9x19mm_JHP" capacity="150" mesh=""></Magazine>
+<Projectile name="9x19mm_JHP" disp_name="9x19mm Jacketed Hollow Point" damage="100" penetrating="false" muzzle_velocity="350" mesh="" pitch="90" roll="0" bbbullet="Bullet" bbflash="BulletSource"></Projectile>
+
+<PlaneTerrain normal="0 1 0" />
+
+<!--<PagedTerrain name="Terrain" colormaptexturesize="128" detaildistance="240" iscolormap="false" lightmaptexturesize="1024" 
+	mapsize="129" maxbatchsize="65" maxpixelerror="3" minbatchsize="33" pagedesitymapsize="1024" pagesize="40" pagex="3452816845" 
+	pagey="3452816845" terrainfile="Page" worldsize="4000" resourcegroup="General" />-->
+
+
+<Caelum name="CaelumSky" timeday="1" timehour="12" timeminute="0" timemonth="1" timesec="0" timespeed="0" 
+timeyear="2000" isclouds="true" layerofclouds="3452816845" fogdenmultiplier="4294967294" ismanagefog="false" 
+layer="0" issinglelightsource="false" issingleshadowsource="false" ismanageambientlight="true" 
+minambientlight="0.1 0.1 0.3 1" moonambientmultipler="0.2 0.2 0.2 1" moonattmultipler="1" moonattdistance="100000" 
+moonattlinearmultipler="0" moonquadmultipler="0" ismoonautodisable="true" ismooncastshadow="true" 
+moondiffusemultipler="1 1 0.9 1" ismoonenabled="true" moonspecularmultipler="1 1 1 1" observerlatitude="45" 
+observerlongitude="0" isstarsenabled="true" starsmag0pixelsize="16" starsmagscale="2.51189" starsmaxpixelsize="6" 
+starsminpixelsize="4" sunambientmultipler="0.5 0.5 0.5 1" sunattmultipler="1" sundistance="100000" 
+sunattlinearmultipler="0" sunquadmultipler="0" issunautodisable="true" issuncastshadow="true" suncolor="0 0 0" 
+sundiffusemultipler="0 0 0 1" issunenabled="true" sunlightcolor="0 0 0" sunposition="-309.9 8734.08 -21656.1" 
+sunspecularmultipler="0 0 0 1">
+</Caelum>
+
+<!--
+<Water watermaterial="OUTMaterials/Water.01" watervisible="true" waterwidthx="300" waterwidthz="300" 
+waterxpos="50" waterypos="10" waterzpos="50"></Water>
+
+<Light parentnode="" attenuation="0 1 0 0" diffuse="0 1 0" direction="0 1 0" lighttype="1" name="" 
+position="0 50 0" power="1000" range="5000" shadows="true" specular="0 1 0"></Light>
+
+<BgSound filename="TitleThemeDemo_14.ogg" name="" loop="true" stream="true" gain="0"></BgSound>
+
+<Hydrax name="HydraxWater" causticsend="0.95" causticspower="9" causticsscale="16" configfile="Hydrax.hdx" 
+depthlimit="0" foammaxdistance="7.5e+007" foamscale="0.0075" foamstart="0" foamtransparency="1" 
+fullreflectiondistance="1e+011" globaltransparency="0" godraysexposure="0.76 0.76 0.76" godraysintensity="0.015" 
+godraysintersections="false" godraysnumrays="100" godrayssize="0.03" godraysspeed="5" iscaelumitegrated="false" 
+iscomponentscaustics="true" iscomponentsdepth="true" iscomponentsfoam="true" iscomponentsgodrays="true" 
+iscomponentsreflections="true" iscomponentssmooth="true" iscomponentssun="true" iscomponentsunderwater="true" 
+ispgmodulechoppywaves="true" ispgmoduleforcerecalculategeometry="false" ispgmodulesmooth="false" layers="0" 
+modulename="ProjectedGridVertex" noisemodulename="Perlin" normaldistortion="0.075" perlinanimspeed="1.2" 
+perlinfalloff="0.49" perlingpulod="0.5 50 150000" perlingpustrength="2" perlinoctaves="8" perlinscale="0.185" 
+perlintimemulti="1.27" pgmodulechoppystrength="1" pgmodulecomplexity="100" pgmoduleelevation="5" 
+pgmodulestrength="3" planeserror="0" position="-500 1 -500" rttqualitydepth="0" rttqualitydepthaip="0" 
+rttqualitydepthreflection="0" rttqualitygpunormalmap="0" rttqualityreflection="0" rttqualityrefraction="0" 
+shadermode="3452816845" smoothpower="9.98" sunarea="746.089" suncolour="0 0 0" 
+sunposition="2997.92 7460.89 -16863.8" sunstrength="1.75" techniqueadd="" techniqueremove="" updatescript="" 
+watercolour="0 0 0"></Hydrax>
+
+<PagedGeometry>
+	<Position value="0 0 0" />
+</PagedGeometry>
+-->
+
+<BillBoard name="Bullet" type="0" poolsize="100" material="blue_bullet" width="1.05" height="1.05" />
+<BillBoard name="BulletSource" type="0" poolsize="100" material="blue_bullet_source" width="1.25" height="1.25" ></BillBoard>
+@@
+
+====DB Wrapper Examples:====
+The FileDatabase library uses a wrapper to Sqlite, here are a few examples on how to use it:
+
+@@
+#include "CppSQLite3.h"
+#include <ctime>
+#include <iostream>
+
+using namespace std;
+
+const char* gszFile = "C:\\test.db";
+
+int main(int argc, char** argv)
+{
+    try
+    {
+		int row;
+        CppSQLite3DB db;
+
+        cout << "SQLite Version: " << db.SQLiteVersion() << endl;
+
+        remove(gszFile);
+        db.open(gszFile);
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Demonstrate getStringField(), getIntField(), getFloatField()
+        ////////////////////////////////////////////////////////////////////////////////
+        db.execDML("create table parts(no int, name char(20), qty int, cost number);");
+        db.execDML("insert into parts values(1, 'part1', 100, 1.11);");
+        db.execDML("insert into parts values(2, null, 200, 2.22);");
+        db.execDML("insert into parts values(3, 'part3', null, 3.33);");
+        db.execDML("insert into parts values(4, 'part4', 400, null);");
+
+        cout << endl << "CppSQLite3Query getStringField(), getIntField(), getFloatField() tests" << endl;
+        CppSQLite3Query q = db.execQuery("select * from parts;");
+        while (!q.eof())
+        {
+            cout << q.getIntField(0) << "|";
+            cout << q.getStringField(1) << "|";
+            cout << q.getIntField(2) << "|";
+            cout << q.getFloatField(3) << "|" << endl;
+            q.nextRow();
+        }
+
+        cout << endl << "specify NULL values tests" << endl;
+        q = db.execQuery("select * from parts;");
+        while (!q.eof())
+        {
+            cout << q.getIntField(0) << "|";
+            cout << q.getStringField(1, "NULL") << "|";
+            cout << q.getIntField(2, -1) << "|";
+            cout << q.getFloatField(3, -3.33) << "|" << endl;
+            q.nextRow();
+        }
+
+        cout << endl << "Specify fields by name" << endl;
+        q = db.execQuery("select * from parts;");
+        while (!q.eof())
+        {
+            cout << q.getIntField("no") << "|";
+            cout << q.getStringField("name") << "|";
+            cout << q.getIntField("qty") << "|";
+            cout << q.getFloatField("cost") << "|" << endl;
+            q.nextRow();
+        }
+
+        cout << endl << "specify NULL values tests" << endl;
+        q = db.execQuery("select * from parts;");
+        while (!q.eof())
+        {
+            cout << q.getIntField("no") << "|";
+            cout << q.getStringField("name", "NULL") << "|";
+            cout << q.getIntField("qty", -1) << "|";
+            cout << q.getFloatField("cost", -3.33) << "|" << endl;
+            q.nextRow();
+        }
+		q.finalize();
+
+		////////////////////////////////////////////////////////////////////////////////
+        // Demonstrate getStringField(), getIntField(), getFloatField()
+		// But this time on CppSQLite3Table
+        ////////////////////////////////////////////////////////////////////////////////
+        cout << endl << "CppSQLite3Table getStringField(), getIntField(), getFloatField() tests" << endl;
+        CppSQLite3Table t = db.getTable("select * from parts;");
+        for (row = 0; row < t.numRows(); row++)
+        {
+            t.setRow(row);
+            cout << t.getIntField(0) << "|";
+            cout << t.getStringField(1) << "|";
+            cout << t.getIntField(2) << "|";
+            cout << t.getFloatField(3) << "|" << endl;
+        }
+
+        cout << endl << "specify NULL values tests" << endl;
+        for (row = 0; row < t.numRows(); row++)
+        {
+            t.setRow(row);
+            cout << t.getIntField(0, -1) << "|";
+            cout << t.getStringField(1, "NULL") << "|";
+            cout << t.getIntField(2, -1) << "|";
+            cout << t.getFloatField(3, -3.33) << "|" << endl;
+        }
+
+        cout << endl << "Specify fields by name" << endl;
+        for (row = 0; row < t.numRows(); row++)
+        {
+            t.setRow(row);
+            cout << t.getIntField("no") << "|";
+            cout << t.getStringField("name") << "|";
+            cout << t.getIntField("qty") << "|";
+            cout << t.getFloatField("cost") << "|" << endl;
+        }
+
+        cout << endl << "specify NULL values tests" << endl;
+        for (row = 0; row < t.numRows(); row++)
+        {
+            t.setRow(row);
+            cout << t.getIntField("no") << "|";
+            cout << t.getStringField("name", "NULL") << "|";
+            cout << t.getIntField("qty", -1) << "|";
+            cout << t.getFloatField("cost", -3.33) << "|" << endl;
+        }
+
+
+		////////////////////////////////////////////////////////////////////////////////
+		// Demonstrate multi-statement DML
+		// Note that number of rows affected is only from the last statement
+		// when multiple statements are used
+		////////////////////////////////////////////////////////////////////////////////
+        cout << endl << "Multi-Statement execDML()" << endl;
+		const char* szDML = "insert into parts values(5, 'part5', 500, 5.55);"
+							"insert into parts values(6, 'part6', 600, 6.66);"
+							"insert into parts values(7, 'part7', 700, 7.77);";
+		int nRows = db.execDML(szDML);
+		cout << endl << nRows << " rows affected" << endl;
+        cout << db.execScalar("select count(*) from parts;") << " rows in parts table" << endl;
+		            szDML = "delete from parts where no = 2;"
+							"delete from parts where no = 3;";
+		nRows = db.execDML(szDML);
+        cout << endl << nRows << " rows affected" << endl;
+        cout << db.execScalar("select count(*) from parts;") << " rows in parts table" << endl;
+
+
+		////////////////////////////////////////////////////////////////////////////////
+		// Demonstrate new typing system & BLOBS
+		// ANy data can be stored in any column
+		////////////////////////////////////////////////////////////////////////////////
+        cout << endl << "Data types and BLOBs()" << endl;
+        db.execDML("create table types(no int, "
+				"name char(20), qty float, dat blob);");
+        db.execDML("insert into types values(null, null, null, null);");
+        db.execDML("insert into types values(1, 2, 3, 4);");
+        db.execDML("insert into types values(1.1, 2.2, 3.3, 4.4);");
+        db.execDML("insert into types values('a', 'b', 'c', 'd');");
+
+        CppSQLite3Statement stmt = db.compileStatement("insert into types values(?,?,?,?);");
+        unsigned char buf[256];
+		memset(buf, 1, 1); stmt.bind(1, buf, 1);
+		memset(buf, 2, 2); stmt.bind(2, buf, 2);
+		memset(buf, 3, 3); stmt.bind(3, buf, 3);
+		memset(buf, 4, 4); stmt.bind(4, buf, 4);
+		stmt.execDML();
+        cout << db.execScalar("select count(*) from types;") << " rows in types table" << endl;
+
+        q = db.execQuery("select * from types;");
+        while (!q.eof())
+        {
+			for (int i = 0; i < q.numFields(); i++)
+			{
+				switch (q.fieldDataType(i))
+				{
+				case SQLITE_INTEGER  : cout << "SQLITE_INTEGER|"; break;
+				case SQLITE_FLOAT    : cout << "SQLITE_FLOAT  |"; break;
+				case SQLITE_TEXT     : cout << "SQLITE_TEXT   |"; break;
+				case SQLITE_BLOB     : cout << "SQLITE_BLOB   |"; break;
+				case SQLITE_NULL     : cout << "SQLITE_NULL   |"; break;
+				default: cout << "***UNKNOWN TYPE***"; break;
+				}
+			}
+            q.nextRow();
+			cout << endl;
+        }
+
+        nRows = db.execDML("delete from types where no = 1 or no = 1.1 or no = 'a' or no is null;");
+		cout << endl << nRows << " rows deleted, leaving binary row only" << endl;
+
+        q = db.execQuery("select * from types;");
+		const unsigned char* pBlob;
+		int nLen;
+		pBlob = q.getBlobField(0, nLen);
+		cout << "Field 1 BLOB length: " << nLen << endl;
+		pBlob = q.getBlobField(1, nLen);
+		cout << "Field 2 BLOB length: " << nLen << endl;
+		pBlob = q.getBlobField(2, nLen);
+		cout << "Field 3 BLOB length: " << nLen << endl;
+		pBlob = q.getBlobField(3, nLen);
+		cout << "Field 4 BLOB length: " << nLen << endl;
+
+		q.finalize();
+
+        nRows = db.execDML("delete from types;");
+		cout << endl << nRows << " rows deleted, leaving empty table" << endl;
+        unsigned char bin[256];
+
+        for (int i = 0; i < sizeof bin; i++)
+        {
+            bin[i] = i;
+        }
+
+        stmt = db.compileStatement("insert into types values(?,0,0,0);");
+		stmt.bind(1, bin, sizeof bin);
+		stmt.execDML();
+
+        cout << "Stored binary Length: " << sizeof bin << endl;
+
+        q = db.execQuery("select * from types;");
+
+		pBlob = q.getBlobField(0, nLen);
+		cout << "Field 1 BLOB length: " << nLen << endl;
+
+        for (i = 0; i < sizeof bin; i++)
+        {
+            if (pBlob[i] != i)
+            {
+				cout << "Problem: i: ," << i << " BLOB[i]: " << pBlob[i] << endl;
+            }
+        }
+	}
+    catch (CppSQLite3Exception& e)
+    {
+        cerr << e.errorCode() << ":" << e.errorMessage() << endl;
+    }
+
+	////////////////////////////////////////////////////////////////////////////////
+    // Loop until user enters q or Q
+    ////////////////////////////////////////////////////////////////////////////////
+    char c(' ');
+
+    while (c != 'q' && c != 'Q')
+    {
+        cout << "Press q then enter to quit: ";
+        cin >> c;
+    }
+    return 0;
+}
+@@
+
+@@
+#include "CppSQLite3.h"
+#include <ctime>
+#include <iostream>
+
+using namespace std;
+
+const char* gszFile = "C:\\test.db";
+
+int main(int argc, char** argv)
+{
+    try
+    {
+        int i, fld;
+        time_t tmStart, tmEnd;
+        CppSQLite3DB db;
+
+        cout << "SQLite Version: " << db.SQLiteVersion() << endl;
+
+        remove(gszFile);
+        db.open(gszFile);
+
+        cout << endl << "emp table exists=" << (db.tableExists("emp") ? "TRUE":"FALSE") << endl;
+        cout << endl << "Creating emp table" << endl;
+        db.execDML("create table emp(empno int, empname char(20));");
+        cout << endl << "emp table exists=" << (db.tableExists("emp") ? "TRUE":"FALSE") << endl;
+        ////////////////////////////////////////////////////////////////////////////////
+        // Execute some DML, and print number of rows affected by each one
+        ////////////////////////////////////////////////////////////////////////////////
+        cout << endl << "DML tests" << endl;
+        int nRows = db.execDML("insert into emp values (7, 'David Beckham');");
+        cout << nRows << " rows inserted" << endl;
+
+        nRows = db.execDML("update emp set empname = 'Christiano Ronaldo' where empno = 7;");
+        cout << nRows << " rows updated" << endl;
+
+        nRows = db.execDML("delete from emp where empno = 7;");
+        cout << nRows << " rows deleted" << endl;
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Transaction Demo
+        // The transaction could just as easily have been rolled back
+        ////////////////////////////////////////////////////////////////////////////////
+        int nRowsToCreate(50000);
+        cout << endl << "Transaction test, creating " << nRowsToCreate;
+        cout << " rows please wait..." << endl;
+        tmStart = time(0);
+        db.execDML("begin transaction;");
+
+        for (i = 0; i < nRowsToCreate; i++)
+        {
+            char buf[128];
+            sprintf(buf, "insert into emp values (%d, 'Empname%06d');", i, i);
+            db.execDML(buf);
+        }
+
+        db.execDML("commit transaction;");
+        tmEnd = time(0);
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Demonstrate CppSQLiteDB::execScalar()
+        ////////////////////////////////////////////////////////////////////////////////
+        cout << db.execScalar("select count(*) from emp;") << " rows in emp table in ";
+        cout << tmEnd-tmStart << " seconds (that was fast!)" << endl;
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Re-create emp table with auto-increment field
+        ////////////////////////////////////////////////////////////////////////////////
+        cout << endl << "Auto increment test" << endl;
+        db.execDML("drop table emp;");
+        db.execDML("create table emp(empno integer primary key, empname char(20));");
+        cout << nRows << " rows deleted" << endl;
+
+        for (i = 0; i < 5; i++)
+        {
+            char buf[128];
+            sprintf(buf, "insert into emp (empname) values ('Empname%06d');", i+1);
+            db.execDML(buf);
+            cout << " primary key: " << (int)db.lastRowId() << endl;
+        }
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Query data and also show results of inserts into auto-increment field
+        ////////////////////////////////////////////////////////////////////////////////
+        cout << endl << "Select statement test" << endl;
+        CppSQLite3Query q = db.execQuery("select * from emp order by 1;");
+
+        for (fld = 0; fld < q.numFields(); fld++)
+        {
+            cout << q.fieldName(fld) << "(" << q.fieldDeclType(fld) << ")|";
+        }
+        cout << endl;
+
+        while (!q.eof())
+        {
+            cout << q.fieldValue(0) << "|";
+            cout << q.fieldValue(1) << "|" << endl;
+            q.nextRow();
+        }
+
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // SQLite's printf() functionality. Handles embedded quotes and NULLs
+        ////////////////////////////////////////////////////////////////////////////////
+        cout << endl << "SQLite sprintf test" << endl;
+        CppSQLite3Buffer bufSQL;
+        bufSQL.format("insert into emp (empname) values (%Q);", "He's bad");
+        cout << (const char*)bufSQL << endl;
+        db.execDML(bufSQL);
+
+        bufSQL.format("insert into emp (empname) values (%Q);", NULL);
+        cout << (const char*)bufSQL << endl;
+        db.execDML(bufSQL);
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Fetch table at once, and also show how to use CppSQLiteTable::setRow() method
+        ////////////////////////////////////////////////////////////////////////////////
+        cout << endl << "getTable() test" << endl;
+        CppSQLite3Table t = db.getTable("select * from emp order by 1;");
+
+        for (fld = 0; fld < t.numFields(); fld++)
+        {
+            cout << t.fieldName(fld) << "|";
+        }
+        cout << endl;
+        for (int row = 0; row < t.numRows(); row++)
+        {
+            t.setRow(row);
+            for (int fld = 0; fld < t.numFields(); fld++)
+            {
+                if (!t.fieldIsNull(fld))
+                    cout << t.fieldValue(fld) << "|";
+                else
+                    cout << "NULL" << "|";
+            }
+            cout << endl;
+        }
+
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Test CppSQLiteBinary by storing/retrieving some binary data, checking
+        // it afterwards to make sure it is the same
+        ////////////////////////////////////////////////////////////////////////////////
+        cout << endl << "Binary data test" << endl;
+        db.execDML("create table bindata(desc char(10), data blob);");
+        
+        unsigned char bin[256];
+        CppSQLite3Binary blob;
+
+        for (i = 0; i < sizeof bin; i++)
+        {
+            bin[i] = i;
+        }
+
+        blob.setBinary(bin, sizeof bin);
+
+        bufSQL.format("insert into bindata values ('testing', %Q);", blob.getEncoded());
+        db.execDML(bufSQL);
+        cout << "Stored binary Length: " << sizeof bin << endl;
+
+        q = db.execQuery("select data from bindata where desc = 'testing';");
+
+        if (!q.eof())
+        {
+            blob.setEncoded((unsigned char*)q.fieldValue("data"));
+            cout << "Retrieved binary Length: " << blob.getBinaryLength() << endl;
+        }
+		q.finalize();
+
+        const unsigned char* pbin = blob.getBinary();
+        for (i = 0; i < sizeof bin; i++)
+        {
+            if (pbin[i] != i)
+            {
+                cout << "Problem: i: ," << i << " bin[i]: " << pbin[i] << endl;
+            }
+        }
+
+
+		////////////////////////////////////////////////////////////////////////////////
+        // Pre-compiled Statements Demo
+        ////////////////////////////////////////////////////////////////////////////////
+        cout << endl << "Transaction test, creating " << nRowsToCreate;
+        cout << " rows please wait..." << endl;
+        db.execDML("drop table emp;");
+        db.execDML("create table emp(empno int, empname char(20));");
+        tmStart = time(0);
+        db.execDML("begin transaction;");
+
+        CppSQLite3Statement stmt = db.compileStatement("insert into emp values (?, ?);");
+        for (i = 0; i < nRowsToCreate; i++)
+        {
+            char buf[16];
+            sprintf(buf, "EmpName%06d", i);
+            stmt.bind(1, i);
+            stmt.bind(2, buf);
+            stmt.execDML();
+            stmt.reset();
+        }
+
+        db.execDML("commit transaction;");
+        tmEnd = time(0);
+
+        cout << db.execScalar("select count(*) from emp;") << " rows in emp table in ";
+        cout << tmEnd-tmStart << " seconds (that was even faster!)" << endl;
+        cout << endl << "End of tests" << endl;
+    }
+    catch (CppSQLite3Exception& e)
+    {
+        cerr << e.errorCode() << ":" << e.errorMessage() << endl;
+    }
+
+    ////////////////////////////////////////////////////////////////////////////////
+    // Loop until user enters q or Q
+    ////////////////////////////////////////////////////////////////////////////////
+    char c(' ');
+
+    while (c != 'q' && c != 'Q')
+    {
+        cout << "Press q then enter to quit: ";
+        cin >> c;
+    }
+    return 0;
+}
+@@
+
+@@
+#include "CppSQLite3.h"
+#include <process.h>
+#include <windows.h>
+#include <iostream>
+#include <cstdlib>
+#include <ctime>
+
+const char* gszFile = "C:\\test.db";
+int nThreads;
+
+using namespace std;
+
+void LongQueryThreadProc(void* p)
+{
+	CppSQLite3DB* pdb = (CppSQLite3DB*)p;
+
+	try
+	{
+		// Meaningless query, with sub-query to slow things down
+		const char* szSQL = "select d.dayno, sum(numcalls) "
+							"from details d "
+							"where dayno+numcalls in "
+							"(select d2.dayno+d2.numcalls from details d2) "
+							"group by dayno order by 1;";
+
+		cout << "LongQueryThreadProc: starting query" << endl;
+		CppSQLite3Query q = pdb->execQuery(szSQL);
+
+		cout << "LongQueryThreadProc: ";
+		for (int fld = 0; fld < q.numFields(); fld++)
+		{
+			cout << q.fieldName(fld) << "|";
+		}
+		cout << endl;
+
+		while (!q.eof())
+		{
+			cout << "LongQueryThreadProc: ";
+			cout << q.fieldValue(0) << "|";
+			cout << q.fieldValue(1) << "|" << endl;
+			q.nextRow();
+		}
+	}
+	catch (CppSQLite3Exception& e)
+	{
+		cout << "LongQueryThreadProc: " << e.errorCode() << ":" << e.errorMessage() << endl;
+	}
+
+	nThreads--;
+}
+
+
+void ReadLockThreadProc(void* p)
+{
+	CppSQLite3DB db;
+
+	try
+	{
+		db.open(gszFile);
+
+		// access rows to lock table
+		cout << "ReadLockThreadProc: creating read lock" << endl;
+
+		CppSQLite3Query q = db.execQuery("select * from details where dayno = 1;");
+
+		int nLockSeconds(5);
+
+		for (int i = 0; i < nLockSeconds; i++)
+		{
+			Sleep(1000);
+		}
+
+		q.finalize();
+		cout << "ReadLockThreadProc: released read lock" << endl;
+	}
+	catch (CppSQLite3Exception& e)
+	{
+		cout << "ReadLockThreadProc: " << e.errorCode() << ":" << e.errorMessage() << endl;
+	}
+
+	nThreads--;
+}
+
+
+void WriteLockThreadProc(void* p)
+{
+	CppSQLite3DB db;
+
+	try
+	{
+		db.open(gszFile);
+		db.setBusyTimeout(20000);
+
+		// access rows to lock table
+		cout << "WriteLockThreadProc: creating write lock" << endl;
+		db.execDML("begin transaction;");
+		db.execDML("update details set numcalls = 10 where dayno = 1;");
+
+		int nLockSeconds(5);
+
+		for (int i = 0; i < nLockSeconds; i++)
+		{
+			Sleep(1000);
+		}
+
+		db.execDML("commit transaction;");
+		cout << "WriteLockThreadProc: released write lock" << endl;
+	}
+	catch (CppSQLite3Exception& e)
+	{
+		cout << "WriteLockThreadProc: " << e.errorCode() << ":" << e.errorMessage() << endl;
+	}
+
+	nThreads--;
+}
+
+
+int main(int argc, char** argv)
+{
+	try
+	{
+		cout << "SQLite Version: " << CppSQLite3DB::SQLiteVersion() << endl;
+
+		remove(gszFile);
+
+		CppSQLite3DB db;
+
+		cout << endl << "Main thread: Opening DB." << endl;
+		db.open(gszFile);
+		cout << "Main thread: Opened DB." << endl;
+
+		////////////////////////////////////////////////////////////////////////////////
+		// Create a largish table to use in later tests
+		// For fast PCs increase nRows
+		////////////////////////////////////////////////////////////////////////////////
+		int nRows(100000);
+
+		cout << endl << "Main thread: creating " << nRows << " rows" << endl;
+		db.execDML("create table details (dayno int, numcalls int);");
+		db.execDML("begin transaction;");
+
+		srand((unsigned)time(0));
+
+		for (int i = 0; i < nRows; i++)
+		{
+			char buf[128];
+			sprintf(buf, "insert into details values (%d, %d);",
+					rand()%7, rand());
+			db.execDML(buf);
+		}
+
+		db.execDML("commit transaction;");
+		cout << "Main thread: created " << nRows << " rows" << endl;
+
+
+		////////////////////////////////////////////////////////////////////////////////
+		// INTERRUPT TEST
+		// Create thread to run a longish query that we will interrupt from main thread.
+		// Note that we pass the DB as a parameter to the thread, as sqlite_interrupt()
+		// must be used on the same CppSQLite instance that is running the operation
+		// to be interrupted.
+		////////////////////////////////////////////////////////////////////////////////
+		cout << endl << "Interrupt test" << endl;
+		nThreads = 1;
+		_beginthread(LongQueryThreadProc, 0, &db);
+		Sleep(1000);
+		db.interrupt();
+
+		cout << "Waiting for LongQueryThreadProc" << endl;
+		while (nThreads) Sleep(100);
+		cout << "Done waiting for LongQueryThreadProc" << endl;
+
+
+		////////////////////////////////////////////////////////////////////////////////
+		// BUSY TEST1 on execDML()
+		// Create thread that creates a write lock. We will then try to work on
+		// that table in the main thread, and demonstrate SQLite's retry mechanism.
+		// Main thread will timeout as lock thread has longer 20 second timeout
+		////////////////////////////////////////////////////////////////////////////////
+		cout << endl << "SQLITE_BUSY test1 on CppSQLite3DB::execDML()" << endl;
+		nThreads = 1;
+		_beginthread(WriteLockThreadProc, 0, 0);
+		Sleep(2000);
+
+		try
+		{
+			db.setBusyTimeout(10000);
+			int nRows = db.execDML("update details set numcalls = 100 where dayno = 1;");
+			cout << "Main thread: updated " << nRows << " rows" << endl;
+		}
+		catch (CppSQLite3Exception& e)
+		{
+			cout << "Main thread: " << e.errorCode() << ":" << e.errorMessage() << endl;
+		}
+		while (nThreads) Sleep(100);
+
+
+		////////////////////////////////////////////////////////////////////////////////
+		// BUSY TEST2 on execDML()
+		// Create thread that creates a write lock. We will then try to work on
+		// that table in the main thread, and demonstrate SQLite's retry mechanism.
+		// This time the thread will timeout as main thread has longer timeout set
+		// Only works if DLL compiled with SQLITE_BUSY_RESERVED_LOCK defined
+		////////////////////////////////////////////////////////////////////////////////
+		cout << endl << "SQLITE_BUSY test2 on CppSQLite3DB::execDML()" << endl;
+		nThreads = 1;
+		_beginthread(WriteLockThreadProc, 0, 0);
+		Sleep(2000);
+
+		try
+		{
+			db.setBusyTimeout(30000);
+			int nRows = db.execDML("update details set numcalls = 100 where dayno = 1;");
+			cout << "Main thread: updated " << nRows << " rows" << endl;
+		}
+		catch (CppSQLite3Exception& e)
+		{
+			cout << "Main thread: " << e.errorCode() << ":" << e.errorMessage() << endl;
+		}
+		while (nThreads) Sleep(100);
+
+
+		////////////////////////////////////////////////////////////////////////////////
+		// BUSY TEST3 on execDML()
+		// Create thread that read locks a table for 5 secs. We will then try to work on
+		// that table in the main thread, and demonstrate SQLite's retry mechanism.
+		// Main thread will retry until read lock is released
+		////////////////////////////////////////////////////////////////////////////////
+		cout << endl << "SQLITE_BUSY test3 on CppSQLite3DB::execDML()" << endl;
+		nThreads = 1;
+		_beginthread(ReadLockThreadProc, 0, 0);
+		Sleep(2000);
+
+		try
+		{
+			db.setBusyTimeout(10000);
+			int nRows = db.execDML("update details set numcalls = 100 where dayno = 1;");
+			cout << "Main thread: updated " << nRows << " rows" << endl;
+		}
+		catch (CppSQLite3Exception& e)
+		{
+			cout << "Main thread: " << e.errorCode() << ":" << e.errorMessage() << endl;
+		}
+		while (nThreads) Sleep(100);
+
+
+	    ////////////////////////////////////////////////////////////////////////////////
+		// BUSY TEST1 on pre-compiled DML
+		// Create thread that creates a write lock. We will then try to work on
+		// that table in the main thread, and demonstrate SQLite's retry mechanism.
+		// Main thread will timeout as lock thread has longer 20 second timeout
+		////////////////////////////////////////////////////////////////////////////////
+		cout << endl << "SQLITE_BUSY test1 on pre-compiled DML" << endl;
+		nThreads = 1;
+		_beginthread(WriteLockThreadProc, 0, 0);
+		Sleep(1000);
+
+		try
+		{
+			db.setBusyTimeout(10000);
+			CppSQLite3Statement stmt = db.compileStatement("update details set numcalls = 100 where dayno = 1;");
+			stmt.execDML();
+			cout << "Main thread: executed pre-compiled DML" << endl;
+		}
+		catch (CppSQLite3Exception& e)
+		{
+			cout << "Main thread: " << e.errorCode() << ":" << e.errorMessage() << endl;
+		}
+		while (nThreads) Sleep(100);
+
+
+		////////////////////////////////////////////////////////////////////////////////
+		// BUSY TEST2 on pre-compiled DML
+		// Create thread that creates a write lock. We will then try to work on
+		// that table in the main thread, and demonstrate SQLite's retry mechanism.
+		// This time the thread will timeout as main thread has longer timeout set
+		// Only works if DLL compiled with SQLITE_BUSY_RESERVED_LOCK defined
+		////////////////////////////////////////////////////////////////////////////////
+		cout << endl << "SQLITE_BUSY test2 on pre-compiled DML" << endl;
+		nThreads = 1;
+		_beginthread(WriteLockThreadProc, 0, 0);
+		Sleep(1000);
+
+		try
+		{
+			db.setBusyTimeout(30000);
+			CppSQLite3Statement stmt = db.compileStatement("update details set numcalls = 100 where dayno = 1;");
+			stmt.execDML();
+			cout << "Main thread: executed pre-compiled DML" << endl;
+		}
+		catch (CppSQLite3Exception& e)
+		{
+			cout << "Main thread: " << e.errorCode() << ":" << e.errorMessage() << endl;
+		}
+		while (nThreads) Sleep(100);
+
+
+		////////////////////////////////////////////////////////////////////////////////
+		// BUSY TEST3 on pre-compiled DML
+		// Create thread that read locks a table for 5 secs. We will then try to work on
+		// that table in the main thread, and demonstrate SQLite's retry mechanism.
+		// Main thread will retry until read lock is released
+		////////////////////////////////////////////////////////////////////////////////
+		cout << endl << "SQLITE_BUSY test3 on pre-compiled DML" << endl;
+		nThreads = 1;
+		_beginthread(ReadLockThreadProc, 0, 0);
+		Sleep(1000);
+
+		try
+		{
+			db.setBusyTimeout(10000);
+			CppSQLite3Statement stmt = db.compileStatement("update details set numcalls = 100 where dayno = 1;");
+			stmt.execDML();
+			cout << "Main thread: executed pre-compiled DML" << endl;
+		}
+		catch (CppSQLite3Exception& e)
+		{
+			cout << "Main thread: " << e.errorCode() << ":" << e.errorMessage() << endl;
+		}
+		while (nThreads) Sleep(100);
+	}
+	catch (CppSQLite3Exception& e)
+	{
+		cout << e.errorCode() << ":" << e.errorMessage() << endl;
+	}
+
+
+	////////////////////////////////////////////////////////////////////////////////
+	// Loop until user enters q or Q
+	////////////////////////////////////////////////////////////////////////////////
+	char c(' ');
+
+	while (c != 'q' && c != 'Q')
+	{
+		cout << "Press q then enter to quit: ";
+		cin >> c;
+	}
+	return 0;
+}
+@@
