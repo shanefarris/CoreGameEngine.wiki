@@ -1,0 +1,20 @@
+
+==Spawn Manager:==
+
+===Purpose:===
+General overview of the spawning manager and how to use it.
+
+===Overview:===
+Spawn manager manages the collection of spawn points in a level.  The complexity comes from using the various spawn points in the level.
+
+====Spawn Point:====
+Functionality:
+# '''Id:''' Used for labeling and lookup.
+# '''Team:''' Current owner of the point by team. (only one team can own a point at a time)
+# '''Position:'''
+# '''Cool Down:''' Optional field used to set a cool down value of the point.  The default is zero, meaning it can be used without waiting.
+
+====Implementation:====
+* The user (game code) can add and remove as many points as needed.  
+* The user is responsible for tracking the cool down values.
+* The user can ask the manager to spawn a player to a point given the point Id.
