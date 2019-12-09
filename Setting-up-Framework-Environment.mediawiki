@@ -1,0 +1,62 @@
+
+====Purpose:====
+This wiki will go through the steps of setting up the Ogre environment for the FPS Framework project, and building Core from scratch.
+
+====Steps:====
+# Setup environment variables:
+#* CORE_INCLUDE: points to the includes directory in the dependencies repository.  
+#** Example ..\dependencies\Include
+#* OGRE_INCLUDE: should point to either the Ogre source includes.
+#** Example ..\dependencies\Include\Ogre
+#* CORE_32_DEB: points to the Lib directory in the dependencies repository
+#** Example ..\dependencies\32 bit\Debug
+#* CORE_32_REL:
+#** Example ..\dependencies\32 bit\Release
+#* CORE_64_DEB:
+#** Example ..\dependencies\64 bit\Debug
+#* CORE_64_REL:
+#** Example ..\dependencies\64 bit\Release
+
+====Building From Scratch:====
+Here is an overview of what was required to switch from VS 2008 to VS 2010.
+
+[^http://www.ogre3d.org/tikiwiki/Building+Ogre|Building Ogre]
+
+[Building-Core|Building Core]
+
+# Download DirectX SDK
+# Download the new Ogre dependencies and built them. (OIS requires DInput, Ogre requires DX)
+** Now saved in CoreDependencies/OgreDependencies
+# Download and install Boost 1.44 (Used for paging terrain) (http://www.boostpro.com/download/)
+** Multithreaded
+** Multithreaded Debug
+** Boost DateTime
+** Boost Thread
+# Download latest stable Ogre (http://www.ogre3d.org/download/source)
+# Run the CMake process, shouldn't be any issues.
+# Replace the Vector3D class with the custom class.
+# Run MAKE_ALL in the solution.  INSTALL will only copy it to the program files. Done.
+
+=====Notes:=====
+* After cleaning up the Includes and Libs, one of the Ogre dependences needed in the includes is f2build.h and freetype directory.  This is used in at least MyGUI.
+* Copied freetype2311.lib to the Libs directory for MyGUI.
+* Copied OgreBuildSettings.h for OgreConfig.h
+* Needed to add $(CORE_INCLUDE) to MyGUI platform, Cealum, and Hydrax because Ogre is now using Boost.
+* zlib.h zconf.h and zlib.lib is required by IO.
+* Includes from the OctreeSceneManager are placed in the root of the dependency includes.
+
+====Setting up the SDK Environment:====
+# Download the Sdk repository
+# Download the Dependency repository
+# Add environment variables:
+** '''CORE_INCLUDE''' should point to the "include" directory in the __dependency__ repository
+** '''OGRE_INCLUDE''' should point to the "include\ogre" directory in the __dependency__ repository
+** '''CORE_32_DEB''' should point to the "lib" directory in the __dependency__ repository
+** '''CORE_32_REL'''
+** '''CORE_64_DEB'''
+** '''CORE_64_REL'''
+
+====Demos:====
+The demos by default build as debug and release.  The dependencies are in the bin directory and in the dependencies repository.  Before the demos can be ran, they will need the '''config.xml''' file to be copied in the directory where the project is in (e.g CoreSdk\Demos\DemoCamera\) because the engine relies on that config file to tell it which options to load.  Make sure the media that you want to use is correctly pointed to that location in the config.xml file as well.
+
+(((See [Framework-Demos|Framework Demos] for an overview of the existing demos.)))
