@@ -1,0 +1,126 @@
+
+==Items Manager (Inventory):==
+
+
+===Purpose:===
+This documents the use of the items manager (IM).
+
+===Overview:===
+All items in a level is managed by the IM.  The IM has two categories of items, an items profile, and active items.  A profile is a single instance of an item, and used because there will be multiple items of the same type on a level.  An active item is an item that is copied from the profile item and placed on the level, either on the ground, or in the hands of a player.
+
+There are two types of items:
+# Weapons
+# Tools
+
+The items should be loaded in the scene loader and not manually in code unless modding, or testing.  The scene loader creates an item profile:
+
+@@
+bool CSceneImporter::LoadWeaponProfiles()
+{
+	for(u32 i = 0; i < m_Parser->m_Weapons.size(); i++)
+	{
+		CWeaponProfile* profile = new CWeaponProfile();
+		profile->Name = m_Parser->m_Weapons[i].Name.c_str();
+		profile->Desc = m_Parser->m_Weapons[i].Desc.c_str();
+		profile->MeshName = m_Parser->m_Weapons[i].MeshName.c_str();
+		profile->isAuto = m_Parser->m_Weapons[i].isAuto;
+		profile->isSemi = m_Parser->m_Weapons[i].isSemi;
+		profile->isBurst = m_Parser->m_Weapons[i].isBurst;
+		profile->Accuracy = m_Parser->m_Weapons[i].Accuracy;
+		profile->OverlayName = m_Parser->m_Weapons[i].OverlayName.c_str();
+		profile->ROF = m_Parser->m_Weapons[i].ROF;
+		profile->Power = m_Parser->m_Weapons[i].Power;
+		profile->Scale = m_Parser->m_Weapons[i].Scale;
+		profile->Range = m_Parser->m_Weapons[i].Range;
+
+		// Find magazine that goes with this weapon
+		String MagName = m_Parser->m_Weapons[i].MagType.c_str();
+		for(std::vector<CMagazineProfile*>::iterator it = m_Magazines.begin(); it != m_Magazines.end(); it++)
+		{
+			if((*it)->Name == MagName)
+			{
+				profile->MagazineProfile = (*it);
+				break;
+			}
+		}
+		
+		CWeaponFactory::Instance()->AddProfile(profile);
+		profile->Factory = CWeaponFactory::Instance();
+
+		if(m_ItemsManager)
+		{
+			m_ItemsManager->AddProfile(profile);
+		}
+	}
+	return true;
+}
+@@
+
+After a profile has been added to the IM, you can place and pick up that item:
+@@
+CItemsManager::Instance()->PlaceItem("m4_test", reVector3Df(0, 20, 0), physics);
+item = CItemsManager::Instance()->Pickup("m4_test");
+@@
+
+This can be used to manually add an item to a player's inventory:
+@@
+player1->AddItem(item);
+@@
+
+===Use:===
+* Putting an item on the level is done by calling the '''PlaceWeapon''' method.  This copies the profile and places the item on the level.  
+* When a player picks up an item the '''Pickup''' method is called to set that item invisible to the level (because the item on the ground could look different then when it's in the hand of a player).
+* To get a list of all the items in a level call the '''GetPlacedItems''' method
+
+====Using Flow:====
+* '''CPlayer::Use: '''Calls for the item to be used on a specific target.
+** '''IItem::Use'''
+*** If the item was used successfully, it will run the animation if one is available on the item.
+*** Updates player animation state.
+** Inside '''Player::Use''' if successful, it will run the correct animation if one is available.
+
+===Hierarchy:===
+[imageauto||{UP}/DesignImages/ItemProfileDesign.jpg]
+
+====Profiles:====
+Profiles are used to store static attributes for items.  Create the profile, and add it to the list of profiles in the IM.  Using this list you can instantiate an item by passing the name of the profile.  You can only have one profile for a type of item, but you can have many items of that profile type.
+
+====Entity:====
+The entity is the item that is instantiated using a profile, and is used to interact with in the scene.
+
+====Factory:====
+Factories are used to create an entity given a name of a profile.  A factory class is required before an entity can be created, and must inherit from the IItemFactory class.
+ 
+===Profile Types:===
+# Weapon: Has a magazine profile.
+# Magazine: Can also be thought of as a container.  This is designed to contain projectile, but this can easily be updated to be more flexible.
+# Projectile: Used as bullets, rocks, missles, anything that can go through the air.
+# Tool: Serves some other function that doesn't involve destruction.
+
+===Weapon Types:===
+# Projectile weapons:  These are weapons that shoot bullets, rockets, rocks, etc.  
+** Projectile weapons require a weapon, magazine, and projectile profile to be used.
+** There is a 1:* relationship with the weapon profile with the magazine profile.
+** There is a 1:* relationship with the magazine profile with the projectile profile.
+** Right now, the magazine profile servers mostly for a logical container for multiple projectiles.
+# Melee weapons: Weapons that require a connection from the user to the victim.
+** Melee, just like any other weapon needs to be within range to use.
+
+(((Note: Anyone who can do a melee attack with their body (throw a punch, etc) needs to have that added in their inventory.)))
+
+===Weapon Usage Reporting:===
+Core tracks the outcome of every use of an item.  If a shot is fired, the projectile is tracked and reports what it hit is anything.  If a tool is used on an object that is tracked and the result is saved.  Every item has an enumerator called '''E_ITEM_USE_RESULT''', this enum is used to report a high level category of the outcome of use.  A collection of these reports are saved and it is up to the game logic to do something with it.  After each game that collection is erased and started over.
+
+@@
+namespace Core
+{
+	enum E_ITEM_USE_RESULT
+	{
+		EIUR_KILL,
+		EIUR_HIT_PLAYER,
+		EIUR_HIT_GAMEOBJECT,
+		EIUR_MISS,
+		EIUR_NONE
+	};
+}
+@@
