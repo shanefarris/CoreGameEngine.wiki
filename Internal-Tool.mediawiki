@@ -1,0 +1,126 @@
+
+===Internal Tools:===
+
+====Purpose:====
+This is a list, description, and how to use the internal tools developed for the Core engine.
+
+====Sql2Class:====
+Takes outputted SQL from a Sqlite database and creates a data access layer for it.  The code generated is placed directly into the FileDatabase library.
+
+Example Sql:
+
+@@
+CREATE TABLE BuildingTypes (TypeValue NUMERIC, BuildingTypeID INTEGER PRIMARY KEY, Description TEXT, NameLabel TEXT);
+CREATE TABLE Buildings (BuildingID INTEGER PRIMARY KEY, BuildingTypeID NUMERIC, Team NUMERIC);
+CREATE TABLE GameObjects (GameObjectsID INTEGER PRIMARY KEY, ObjectName TEXT, ObjectType TEXT, Orientation TEXT, Position TEXT);
+CREATE TABLE LevelInventory (Orientation TEXT, Position TEXT, LevelInventoryID INTEGER PRIMARY KEY, ItemName TEXT);
+CREATE TABLE PhysicsStrategies (ID INTEGER PRIMARY KEY, Name TEXT, Type NUMERIC);
+CREATE TABLE PlayerInventory (ItemName TEXT, PlayerInventoryID INTEGER PRIMARY KEY, PlayerID NUMERIC);
+CREATE TABLE PlayerJobTypes (Description TEXT, Name TEXT, JobID INTEGER PRIMARY KEY); 
+@@
+
+Example Command:
+
+@@
+sql2class -lib CoreDal out.txt -sqlite -namespace Core -overwrite -prefix .
+@@
+
+(((Requires only the FileDatabase library to complile.)))
+
+====SqlLiteWrapper (FileDatabase):====
+This is the FileDatabase library used in the Core framework.  This is basically Sqlite 3.0 with an easy to use wrapper for accessing Sqlite functionality.
+
+====TerrainMaker:====
+Creates an enormous height map based on the libnoise library.  This could create an entire planet if so desired.
+
+====AssetManager:====
+This is a C# app that given a root directory, will copy all the valid assets into a destination directory.  This has the option of merging all material files into one, which is helpful for editing, but Ogre has a limit and should not be used in production.
+
+====Runtime Editor:====
+This is separate library that when used will create its own frame listener and allow the user to modify the entire game, meaning you an load a level on demand and edit it.  You also have the option of starting, and pausing the game.
+
+(((For more information [Runtime-Editor|Here])))
+
+====Script Generator:====
+This is a VB script that will copy all the header files and strip them down to almost what is needed to create LUA bindings for ToLua++.  Some manual modifications are needed after that.
+
+@@
+tolua++ -n AI -o AI_lua.cpp -H AI_lua.h ./AI.pkg
+tolua++ -n Core -o Core_lua.cpp -H Core_lua.h ./Core.pkg
+@@
+
+====Gui EventCreator:====
+This is a simple executable that will take text output from supported GUI libraries (currently only MyGui), and create a skeleton class based on that layout.  This includes declaring variables as every control, and creating an empty even method for all controls found.
+
+@@
+GuiEventCreator ..\..\Media\Editor.layout
+@@
+
+====Level Converter:====
+Takes output from support scene editors, and converts them into the Core XML format.
+
+Example Use:
+
+@@
+LevelCoverter -artifex objects.s3db terrain.cfg zonesettings.cfg
+LevelCoverter -scene test.scene
+LevelCoverter -ogscene test.ogscene
+@@
+
+====Visual Debugger:====
+This is a library that is used to render basic shapes in wire frame mode.  Used in the runtime editor, and in debugging physics, etc.
+
+====List of 3rd Party Tools:====
+These tools are found in the dependency repository:
+# CPP line counter
+# DB browser
+# Hydrax editor
+# Lua Studio
+# Mesh tree studio
+# MyGui layout editor
+# OpenAl installer
+# Particle editor
+# Sqlite (for exporting DB's)
+# C++ 2008/2010 runtime
+# Inno Setup: Used to create a Windows installer
+** Link: http://www.innosetup.com/isinfo.php
+# MyGui Layout Editor
+** http://sourceforge.net/projects/my-gui/files/
+# Design
+** UML Editor: http://alexdp.free.fr/violetumleditor/page.php
+** StarUML: http://staruml.sourceforge.net/en/
+
+=====Qt:=====
+Creating UI header files:
+@@
+uic UiFile.ui > ui_header.h
+@@
+
+Creating MOC files:
+@@
+moc -o moc_file.cpp file.h
+@@
+
+=====Visual Studio Specific:=====
+# Memory Leak Check: http://visualstudiogallery.msdn.microsoft.com/7c40a5d8-dd35-4019-a2af-cb1403f5939c
+# Highlight all occurrences of selected word: http://visualstudiogallery.msdn.microsoft.com/4b92b6ad-f563-4705-8f7b-7f85ba3cc6bb
+# VSCommands 2010: http://visualstudiogallery.msdn.microsoft.com/d491911d-97f3-4cf6-87b0-6a2882120acf?SRC=Home
+
+=====Ogre Specific:=====
+# Ogitor: our level/scene editor
+## http://www.ogitor.org/  - I don't have the terrain fully implemented into the Core engine, but we will be using this in later versions of Core
+# 3DS Max Exporter: http://www.ogre3d.org/wiki/index.php/Main_Page
+# Ogre Command Line Tools:
+#* Link: http://www.ogre3d.org/download/tools
+#* Converts between the binary and XML formats for .mesh and .skeleton.
+#* Upgrades a .mesh file from any previous version of OGRE to the latest version.
+#* Upgrades a .material script from any previous version of OGRE to the new .material format.
+#* Performing operations on meshes and skeletons.
+# View .mesh files:  This is the mesh view.  Once installed you can righ-click on a mesh and view it.  DirectX crashes for me, so I would suggest you choose the OpenGL option in the context menu.  All mesh files should be version 1.4 because this app hasn't been updated with the new 1.41 version.  So when you export a model to .mesh format, make sure its 1.4, otherwise you won't be able to view it in this app.  We can talk about this more if you're confused on the specifics.
+** http://www.ogre3d.org/wiki/index.php/CEGUI_Mesh_Viewer
+
+=====Notes:=====
+Examples for scaling a mesh's size:
+@@
+OgreMeshMagick.exe transform -scale=5/5/5 zombie_small.mesh
+@@
