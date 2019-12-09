@@ -1,0 +1,69 @@
+
+===Visual Debugger:===
+
+====Purpose:====
+This document gives an overview of the Visual Debugger library (VD) and how to use it.
+
+====Overview:====
+The VD is a separate library used to render basic shapes.  These shapes can be used to show collision shapes, invisible objects for the Runtime Editor, and overall visual debugging.  All shapes use the '''WireframeSingleMesh''' material so they are all renders in wireframe mode.
+
+====Examples:====
+
+=====Sphere:=====
+@@
+Procedural::Root::getInstance()->sceneManager = CGameManager::Instance()->GetSceneManager();
+Procedural::SphereGenerator().setRadius(2.f).setUTile(5.).setVTile(5.).realizeMesh("sphereMesh", reVector3Df(0, 0, 0));
+@@
+
+=====Ico Sphere:=====
+@@
+Procedural::Root::getInstance()->sceneManager = CGameManager::Instance()->GetSceneManager();
+Procedural::IcoSphereGenerator().setRadius(2.).setNumIterations(1).setUTile(5.).setVTile(5.).realizeMesh("icoSphereMesh", reVector3Df(0, 0, 0));
+@@
+
+=====Plane:=====
+@@
+Procedural::Root::getInstance()->sceneManager = CGameManager::Instance()->GetSceneManager();
+Procedural::PlaneGenerator().setNumSegX(20).setNumSegY(20).setSizeX(150).setSizeY(150).setUTile(5.0).setVTile(5.0).realizeMesh("planeMesh", reVector3Df(0, 0, 0));
+@@
+
+=====Cylinder:=====
+@@
+Procedural::Root::getInstance()->sceneManager = CGameManager::Instance()->GetSceneManager();
+Procedural::CylinderGenerator().setHeight(3.f).setRadius(1.f).setUTile(3.).realizeMesh("cylinderMesh", reVector3Df(0, 0, 0));
+@@
+
+=====Torus:=====
+@@
+Procedural::TorusGenerator().setRadius(3.f).setSectionRadius(1.f).setUTile(10.).setVTile(5.).realizeMesh("torusMesh", reVector3Df(0, 0, 0));
+@@
+
+=====Cone:=====
+@@
+Procedural::ConeGenerator().setRadius(2.f).setHeight(3.f).setNumSegBase(36).setNumSegHeight(2).setUTile(3.).realizeMesh("coneMesh", reVector3Df(0, 0, 0));
+@@
+
+=====Tube:=====
+@@
+Procedural::TubeGenerator().setHeight(3.f).setUTile(3.).realizeMesh("tubeMesh", reVector3Df(0, 0, 0));
+@@
+
+=====Box:=====
+@@
+Procedural::BoxGenerator().setSizeX(2.0).setSizeY(4.f).setSizeZ(6.f).realizeMesh("boxMesh", reVector3Df(0, 0, 0));
+@@
+
+=====Capsule:=====
+@@
+Procedural::CapsuleGenerator().setHeight(2.f).realizeMesh("capsuleMesh", reVector3Df(0, 0, 0));
+@@
+
+=====Torus Knot:=====
+@@
+Procedural::TorusKnotGenerator().setRadius(2.f).setSectionRadius(.5f).setUTile(3.f).setNumSegCircle(64).setNumSegSection(16).realizeMesh("torusKnotMesh", reVector3Df(0, 0, 0));
+@@
+
+=====Rounded Box:=====
+@@
+Procedural::RoundedBoxGenerator().setSizeX(1.f).setSizeY(5.f).setSizeZ(5.f).setChamferSize(1.f).realizeMesh("roundedBoxMesh", reVector3Df(0, 0, 0));
+@@
