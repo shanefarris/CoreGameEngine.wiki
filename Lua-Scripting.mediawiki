@@ -1,0 +1,288 @@
+
+==Lua Scripting:==
+
+===Purpose:===
+This document explains how the logic in our lua scripts get read and executed during the execution of a game and its life cycle.  This will not cover the design of the script manager, only what needs to be done on the lua side.
+
+===Entry Points:===
+There are 2 ways lua code can be executed in the Core engine, predefined events, and through the lua console.  The lua console will be used in both debugging and in a limited capacity '''(this still needs to be implemented) '''.  The scripts are read during the game initialization process and managed by '''CScriptManager'''.
+
+====Events:====
+These are the events that call lua functions if they are present. (in execution order)
+# OnStart: Called after all the managers (input, post effects, etc) have been initialized.  This should be used to initialize anything when the program first starts.
+# PreUpdateGame: Called at the beginning of the main loop in the game.
+# OnLoadLevel: Called during "Load" method in a game state (game state is either a level or a menu).
+# OnCreate: Called if a player is being created during the process of creating a level.
+# OnPreUpdatePlayer: Called during the update of a level before the update logic for the player.
+# OnPostUpdatePlayer: Called after the logic of the player is executed in the engine.
+# PostUpdateGame: Called after the main game loop, but only if there is a game state active e.g a level is loaded.
+# OnUnLoadLevel: Called when a game state is being unloaded.
+
+The lua code for these events can be found in 4 ".script" files that need to be placed in the directory the game is running in (the project that has the logic for the levels and other game states).
+* Entry.script
+** OnStart
+** OnPreUpdateGame
+** OnPostUpdateGame
+** OnLoadLevel
+** OnUnLoadLevel
+* AI.script (no events defined yet)
+* Player.script
+** OnCreate
+** OnPreUpdatePlayer
+** OnPostUpdatePlayer
+* GUI.script (no events defined yet)
+
+====Console:====
+During the life of the game the user can press "~" and the lua console will drop down.  This console will allow you to type in multiple lines of lua code before finally be executed.  This console doesn't have a lot of uses unless Lua scripting is enabled in the engine, but you can also call external files to be executed.
+
+'''Example:'''
+# Create your file, probably in the executable's directory
+@@
+-- File name "external_script.lua"
+print('hi from a file')
+@@
+# In the console, execute '''dofile(external_script.lua)'''
+# The output from that file will be seen on the console.
+
+===Future Development:===
+# Provide a way to call other script files for both events and the console
+# Create a set of reusable lua functions for debugging, prototyping and proof of concept for modders
+# Replace the "myprint" function in the lua script file with a C++ string in the engine
+(((See [FrameworkDesign|Framework Design] under "Todo" for a list of items that should be worked on.)))
+
+===Example Program:===
+This is an example of executing lua scripts from c++ code:
+
+@@
+// Implementing scripts directly
+#include <stdio.h>
+#include <string>
+#include <iostream>
+
+#include "tolua++.h"
+
+extern "C"
+{
+#include "lua.h"
+#include "lualib.h"
+#include "lauxlib.h"
+}
+
+#include "IO_lua.h"
+#include "OverLays_lua.h"
+#include "Core_lua.h"
+
+void report_errors(lua_State* lua, int status)
+{
+	if ( status!=0 )
+	{
+		std::string s = lua_tostring(lua, -1);
+		std::cerr << "-- " << s << std::endl;
+		lua_pop(lua, 1);
+	}
+}
+
+int main(int argc, char* argv[ ])
+{
+   lua_State* luaVM = lua_open(0);
+ 
+   if (NULL == luaVM)
+   {
+      printf("Error Initializing lua\n");
+      return -1;
+   }
+ 
+	// initialize lua standard library functions
+	luaL_openlibs(luaVM);
+
+	// initialize Core libraries
+	tolua_IO_open(luaVM);
+	tolua_OverLays_open(luaVM);
+	tolua_Core_open(luaVM);
+
+	// test io
+	int s = luaL_loadfile(luaVM, "./LuaTests/Test_IO.lua");
+	if(s == 0)
+	{
+		s = lua_pcall(luaVM, 0, LUA_MULTRET, 0);
+	}
+	report_errors(luaVM, s);
+
+	// test overlays
+	s = luaL_loadfile(luaVM, "./LuaTests/Test_OverLays.lua");
+	if(s == 0)
+	{
+		s = lua_pcall(luaVM, 0, LUA_MULTRET, 0);
+	}
+	report_errors(luaVM, s);
+
+	// test overlays
+	s = luaL_loadfile(luaVM, "./LuaTests/Test_Core.lua");
+	if(s == 0)
+	{
+		s = lua_pcall(luaVM, 0, LUA_MULTRET, 0);
+	}
+	report_errors(luaVM, s);
+ 
+   // close lua
+   lua_close(luaVM);
+ 
+   return 0;
+}
+
+@@
+
+This example has C++ code send Lua a script to execute:
+@@
+#include "CoreEngine.h"
+
+#include "OgreRoot.h"
+
+#include <stdio.h>
+#include <string>
+#include <iostream>
+
+#include "ToLua/tolua++.h"
+
+extern "C"
+{
+	#include "ToLua/lua.h"
+	#include "ToLua/lualib.h"
+	#include "ToLua/lauxlib.h"
+}
+
+void report_errors(lua_State* lua, int status)
+{
+	if ( status!=0 )
+	{
+		std::string s = lua_tostring(lua, -1);
+		std::cerr << "-- " << s << std::endl;
+		lua_pop(lua, 1);
+	}
+}
+
+int main(int argc, char* argv[ ])
+{
+   lua_State* luaVM = lua_open();
+ 
+   if (NULL == luaVM)
+   {
+      printf("Error Initializing lua\n");
+      return -1;
+   }
+ 
+	// initialize lua standard library functions
+	luaL_openlibs(luaVM);
+
+
+	// test overlays
+	int s = luaL_dostring(luaVM, "print('hello world')");
+	if(s == 0)
+	{
+		s = lua_pcall(luaVM, 0, LUA_MULTRET, 0);
+	}
+	report_errors(luaVM, s);
+ 
+   // close lua
+   lua_close(luaVM);
+ 
+   return 0;
+}
+
+@@
+
+===Example Scripts:===
+
+====Entry.script:====
+@@
+function OnStart()
+	print("OnStart")
+	
+	local gameManager = Core.CGameManager:Instance();
+	print(gameManager);
+	
+	local gameObjManager = Core.CGameObjectManager:Instance();
+	print(gameObjManager);
+	
+	local pluginManager = Core.CPluginManager:Instance();
+	print(pluginManager);
+	
+	local inputManager = Core.CInputManager:Instance();
+	print(inputManager);
+	
+end
+
+function OnPreUpdateGame ( f1 )
+	--print("OnPreUpdateGame")
+end
+
+function OnPostUpdateGame ( f1 )
+	--print("OnPostUpdateGame")
+end
+
+function OnLoadLevel()
+	print("************************OnLoadLevel************************")
+	local gameManager = Core.CGameManager:Instance();
+	local gameObjManager = Core.CGameObjectManager:Instance()
+	local physicsStrategy = Core.Physics.CPhysicsManager:Instance():GetStrategy();
+	
+	local player = gameObjManager:CreatePlayer("SOLDIER1", 2, "Player", physicsStrategy, true);
+	player:SetPlayerPosition(50, 0, 50);
+
+	for i = 1, 20 do
+		local zombie = gameObjManager:CreatePlayer("ZOMBIE1", 1, "zombie_" .. i, physicsStrategy, false);
+		zombie:SetPlayerPosition(15 * i, 0, 15 * 1);
+	end
+
+end
+
+function OnUnLoadLevel()
+	--print("OnUnLoadLevel")
+end
+
+@@
+
+====Player.script:====
+@@
+
+function OnCreate ( f1 )
+	print("OnCreate")
+end
+
+function OnPreUpdatePlayer ( f1 )
+	print("OnPreUpdatePlayer")
+end
+
+function OnPostUpdatePlayer ( f1 )
+	print("OnPostUpdatePlayer")
+end
+@@
+
+===Lua Snippets:===
+@@
+-- Overlay button
+btn = ButtonWidget:new();
+print(btn);
+@@
+
+@@
+-- IO
+filename = "./LuaTests/zonesettings.cfg";
+io.lines(filename)
+print(filename);
+
+FileSystem = IO.CFileSystem:new();
+
+config = IO.CConfig:new(FileSystem);
+print(config);
+retVal = config:ReadConfig(filename);
+print("config loaded");
+@@
+
+@@
+-- Create game manager
+gameManager = Core.CGameManager:Instance();
+Core.CGameObjectManager:Instance(gameManager);
+inputManager = Core.CInputManager:Instance();
+print(gameManager);
+@@
