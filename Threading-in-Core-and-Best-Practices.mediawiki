@@ -1,0 +1,109 @@
+
+==Threading in Core and Best Practices:==
+
+===Purpose:===
+This documents coding standards in Core for threading, some examples, and where theading code can be found in Core.
+
+===General Rules:===
+# Collections need to be locked.
+# If methods need to lock the mutext for most of the execution, then it is not doing that thread any benefit, and could be causing the execution to run slower.
+# Mutex locks in boost are optimized for performance in this order (first being the fastest):
+** boost::mutex
+** boost::try_mutex
+** boost::timed_mutex
+** boost::recursive_mutex
+** boost::recursive_try_mutex
+** boost::recursive_timed_mutex 
+# Once an object is locked it must also be unlocked.
+(((Note: In boost, the unlock is automatically called in the methods destructor, so you don't have to manually unlock the object.)))
+
+===Where Threading is Used in Core:===
+# SoundManager has the option to load all the sounds in a "fire and forget" thread.
+
+===Examples:===
+====Boost:====
+@@
+#include <boost/thread/thread.hpp>
+#include <iostream>
+ 
+void hello()
+{
+  std::cout <<
+    "Hello world, I'm a thread!"
+    << std::endl;
+}
+ 
+int main(int argc, char* argv[])
+{
+  boost::thread thrd(&hello);
+  thrd.join();
+  return 0;
+}
+@@
+
+====OpenMP:====
+In both debug and release there seems to be no benefit from the following code:
+@@
+CPrecisionTimer timer;
+
+unsigned long long size = 1000 * 1000000;
+u32 count = 0;
+
+timer.Start();
+
+for(s32 i = 0; i < size; i ++)
+{
+	std::log(std::cos((double)i) * std::tan((double)i) * std::sin((double)i));
+	std::log(std::cos((double)i) * std::tan((double)i) * std::sin((double)i));
+	std::log(std::cos((double)i) * std::tan((double)i) * std::sin((double)i));
+	std::log(std::cos((double)i) * std::tan((double)i) * std::sin((double)i));
+	std::log(std::cos((double)i) * std::tan((double)i) * std::sin((double)i));
+	std::log(std::cos((double)i) * std::tan((double)i) * std::sin((double)i));
+}
+
+std::cout << timer.Stop() << std::endl;
+
+count = 0;
+timer.Start();
+
+#pragma omp parallel for
+for(s32 i = 0; i < size; i ++)
+{
+	std::log(std::cos((double)i) * std::tan((double)i) * std::sin((double)i));
+	std::log(std::cos((double)i) * std::tan((double)i) * std::sin((double)i));
+	std::log(std::cos((double)i) * std::tan((double)i) * std::sin((double)i));
+	std::log(std::cos((double)i) * std::tan((double)i) * std::sin((double)i));
+	std::log(std::cos((double)i) * std::tan((double)i) * std::sin((double)i));
+	std::log(std::cos((double)i) * std::tan((double)i) * std::sin((double)i));
+}
+
+std::cout << timer.Stop() << std::endl;
+@@
+
+Here is a simple timer class used to profile the code:
+@@
+class CPrecisionTimer
+{
+	LARGE_INTEGER lFreq, lStart;
+
+public:
+	CPrecisionTimer()
+	{
+		QueryPerformanceFrequency(&lFreq);
+	}
+
+	inline void Start()
+	{
+		lStart.QuadPart = 0;
+		QueryPerformanceCounter(&lStart);
+	}
+  
+	inline double Stop()
+	{
+		// Return duration in seconds...
+		LARGE_INTEGER lEnd;
+		QueryPerformanceCounter(&lEnd);
+		return (double(lEnd.QuadPart - lStart.QuadPart) / lFreq.QuadPart);
+	}
+};
+@@
