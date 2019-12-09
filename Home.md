@@ -48,7 +48,7 @@ Few notes on building Ogre from scratch:
 * * In zziplib, you need to change line 46 of plugin.c
 
 #### Windows: ####
-`
+``
 static const struct zzip_plugin_io default_io # {
 	&open,
 	&close,
@@ -69,7 +69,7 @@ static const struct zzip_plugin_io default_io # {
 	1, 1,
 	&_zzip_write
 };
-`
+``
 
 #### Linux (CentOS 6.3): ####
 * Building libjpeg, you need to modify the Makefile if this is built in 64-bit
